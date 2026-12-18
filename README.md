@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/logo.svg" width="128" alt="PixelVault logo">
+</p>
+
 
 #  PixelVault
 
