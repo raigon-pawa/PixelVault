@@ -23,10 +23,28 @@ const auth = new google.auth.JWT(
 const drive = google.drive({ version: 'v3', auth });
 
 // Set up Multer for file uploads
-const upload = multer({ dest: 'tmp/' });
+// Only accept the image types the admin gallery can display
+const allowedMimeTypes = ['image/jpeg', 'image/png'];
+const upload = multer({
+  dest: 'tmp/',
+  fileFilter: (req, file, cb) => {
+    if (!allowedMimeTypes.includes(file.mimetype)) {
+      req.fileValidationError = `Unsupported file type: ${file.mimetype}. Only JPEG and PNG images are allowed.`;
+      return cb(null, false);
+    }
+    cb(null, true);
+  },
+});
 
 // Handle file uploads
 app.post('/upload', upload.single('image'), async (req, res) => {
+  if (req.fileValidationError) {
+    return res.status(400).send(req.fileValidationError);
+  }
+  if (!req.file) {
+    return res.status(400).send('No file uploaded. Send an image in the "image" field.');
+  }
+
   try {
     const fileMetadata = {
       name: req.file.originalname,
@@ -42,13 +60,13 @@ app.post('/upload', upload.single('image'), async (req, res) => {
       fields: 'id',
     });
 
-    // Delete local file uploaded by Multer
-    fs.unlinkSync(req.file.path);
-
     res.send(`File uploaded with ID: ${data.id}`);
   } catch (error) {
     console.error(error);
     res.status(500).send(error.message);
+  } finally {
+    // Delete local file uploaded by Multer, even if the Drive upload failed
+    fs.unlink(req.file.path, () => {});
   }
 });
 
